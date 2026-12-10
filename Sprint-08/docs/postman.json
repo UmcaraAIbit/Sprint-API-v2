@@ -1,0 +1,297 @@
+{
+  "info": {
+    "name": "Papelaria — API REST da Semana 8",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://papelaria-api-semana-8.vercel.app"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "senha",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "usuarioId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Cadastro",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/register",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Conta de teste\",\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.variables.replaceIn('{{$guid}}');",
+              "pm.collectionVariables.set('email', 'semana8+' + id + '@exemplo.test');",
+              "pm.collectionVariables.set('senha', pm.variables.replaceIn('Teste-{{$guid}}'));",
+              "pm.collectionVariables.unset('token');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const usuario = pm.response.json();",
+              "pm.test('Perfil comum e campos públicos', () => {",
+              "  pm.expect(usuario.perfil).to.eql('comum');",
+              "  pm.expect(usuario).not.to.have.any.keys('senha', 'senha_hash');",
+              "});",
+              "pm.collectionVariables.set('usuarioId', usuario.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const sessao = pm.response.json();",
+              "pm.test('Retorna token Bearer', () => {",
+              "  pm.expect(sessao.token).to.be.a('string').and.not.empty;",
+              "  pm.expect(sessao.tokenType).to.eql('Bearer');",
+              "});",
+              "pm.collectionVariables.set('token', sessao.token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Perfil protegido",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/perfil",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Perfil pertence à conta criada', () => {",
+              "  pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('usuarioId')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dados inválidos",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/register",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nome\": \"Conta de teste\",\n  \"email\": \"email-invalido\",\n  \"senha\": \"{{senha}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Erro de validação em JSON', () => {",
+              "  pm.expect(pm.response.json().error).to.eql('VALIDATION_ERROR');",
+              "  pm.expect(pm.response.json().details[0].field).to.eql('email');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sem token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/perfil",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Token exigido', () => pm.expect(pm.response.json().error).to.eql('UNAUTHORIZED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Perfil errado",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/usuarios/{{usuarioId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Exclusão bloqueada', () => pm.expect(pm.response.json().error).to.eql('FORBIDDEN'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Produto inexistente",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/produtos/9007199254740991",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Produto não encontrado', () => pm.expect(pm.response.json().error).to.eql('PRODUCT_NOT_FOUND'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catálogo paginado",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/produtos?limit=2&categoria=eletronicos&sort=preco&order=desc",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Resposta paginada e ordenada', () => {",
+              "  const pagina = pm.response.json();",
+              "  pm.expect(pagina.data).to.have.lengthOf(2);",
+              "  pm.expect(pagina.meta.itemsPerPage).to.eql(2);",
+              "  pm.expect(pagina.data[0].preco).to.be.at.least(pagina.data[1].preco);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
